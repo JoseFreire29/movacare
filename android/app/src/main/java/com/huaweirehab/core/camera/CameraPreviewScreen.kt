@@ -31,24 +31,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import com.huaweirehab.core.huaweiml.HandKeypointSource
+import com.huaweirehab.core.huaweiml.KeypointDetector
 import com.huaweirehab.core.model.FrameKeypoints
+import com.huaweirehab.core.model.TrackingMode
 import java.util.concurrent.Executors
 
-// Preview de la cámara frontal + Huawei ML Kit Hand Keypoint Detection +
-// overlay de la mano. La pantalla del ejercicio recibe los keypoints por
-// `onFrame`.
+// Preview de la cámara frontal + Huawei ML Kit (Hand Keypoint Detection o
+// Skeleton Detection, según `tracking`) + overlay de los puntos detectados.
+// La pantalla del ejercicio recibe los keypoints por `onFrame`.
 @Composable
 fun CameraPreviewScreen(
     modifier: Modifier = Modifier,
-    showHands: Boolean = true,
+    tracking: TrackingMode = TrackingMode.HAND,
+    showKeypoints: Boolean = true,
+    // Articulaciones del cuerpo a resaltar (p. ej. el brazo que se evalúa).
+    bodyHighlight: Set<Int> = emptySet(),
     showFps: Boolean = false,
     onFrame: (FrameKeypoints) -> Unit = {},
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var fps by remember { mutableIntStateOf(0) }
     var frame by remember { mutableStateOf<FrameKeypoints?>(null) }
-    val handSource = remember { HandKeypointSource() }
+    val detector = remember(tracking) { KeypointDetector.forMode(tracking) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
 
     // El analyzer se crea una sola vez (factory del AndroidView); sin esto se
@@ -58,7 +62,7 @@ fun CameraPreviewScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            handSource.release()
+            detector.release()
             analysisExecutor.shutdown()
         }
     }
@@ -70,7 +74,7 @@ fun CameraPreviewScreen(
     val orientation = LocalConfiguration.current.orientation
 
     Box(modifier = modifier.fillMaxSize()) {
-        key(orientation) {
+        key(orientation, tracking) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -95,7 +99,7 @@ fun CameraPreviewScreen(
                                 imageAnalysis.setAnalyzer(
                                     analysisExecutor,
                                     KeypointFrameAnalyzer(
-                                        handSource = handSource,
+                                        detector = detector,
                                         onFps = { newFps -> fps = newFps },
                                         onFrame = { result ->
                                             frame = result
@@ -123,7 +127,7 @@ fun CameraPreviewScreen(
             )
         }
 
-        if (showHands) {
+        if (showKeypoints) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val current = frame ?: return@Canvas
                 if (current.width <= 0 || current.height <= 0) return@Canvas
@@ -135,6 +139,7 @@ fun CameraPreviewScreen(
                     mirror = true, // cámara frontal
                 )
                 drawHands(current.hands, mapper)
+                drawBodies(current.bodies, mapper, bodyHighlight)
             }
         }
 

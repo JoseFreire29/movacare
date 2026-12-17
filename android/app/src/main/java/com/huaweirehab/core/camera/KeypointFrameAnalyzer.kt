@@ -7,11 +7,12 @@ import android.os.Looper
 import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import com.huaweirehab.core.huaweiml.HandKeypointSource
+import com.huaweirehab.core.huaweiml.KeypointDetector
 import com.huaweirehab.core.model.FrameKeypoints
 import java.util.concurrent.atomic.AtomicBoolean
 
-// Envía frames de la cámara a Huawei ML Kit Hand Keypoint Detection.
+// Envía frames de la cámara a Huawei ML Kit (Hand Keypoint o Skeleton
+// Detection, según el `detector`).
 //
 // - Throttle a ~10 análisis/seg y nunca más de un análisis en curso (`busy`):
 //   la inferencia es costosa y no tiene sentido encolar frames viejos.
@@ -19,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 //   conversión/rotación del bitmap es pesada. Los resultados se publican en el
 //   main thread.
 class KeypointFrameAnalyzer(
-    private val handSource: HandKeypointSource,
+    private val detector: KeypointDetector,
     private val onFps: (Int) -> Unit,
     private val onFrame: (FrameKeypoints) -> Unit,
 ) : ImageAnalysis.Analyzer {
@@ -62,15 +63,14 @@ class KeypointFrameAnalyzer(
         bitmap ?: return
 
         busy.set(true)
-        handSource.analyze(
+        detector.analyze(
             bitmap = bitmap,
-            onResult = { hands ->
+            onResult = { result ->
                 busy.set(false)
-                val result = FrameKeypoints(hands, bitmap.width, bitmap.height)
                 mainHandler.post { onFrame(result) }
             },
             onError = { e ->
-                Log.e(TAG, "Error en Hand Keypoint Detection", e)
+                Log.e(TAG, "Error en la detección de Huawei ML Kit", e)
                 busy.set(false)
             },
         )

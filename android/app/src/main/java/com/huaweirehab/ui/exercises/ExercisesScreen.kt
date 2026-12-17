@@ -6,8 +6,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Videocam
@@ -38,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.huaweirehab.exercise.ExerciseType
 import com.huaweirehab.exercise.hand.HandLevel
-import com.huaweirehab.ui.HAND_EXERCISE_NAME
+import com.huaweirehab.exercise.range.ArmSide
 import com.huaweirehab.ui.components.AppCard
 import com.huaweirehab.ui.components.Pill
 import com.huaweirehab.ui.components.SectionHeader
@@ -48,14 +53,21 @@ import com.huaweirehab.ui.theme.RehabTheme
 
 private val RepOptions = listOf(5, 10, 15, 20, 30)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExercisesScreen(
+    exercise: ExerciseType,
     level: HandLevel,
     targetReps: Int,
+    armSide: ArmSide,
+    onExercise: (ExerciseType) -> Unit,
     onLevel: (HandLevel) -> Unit,
     onTargetReps: (Int) -> Unit,
+    onArmSide: (ArmSide) -> Unit,
     onStart: () -> Unit,
 ) {
+    val info = exercise.info
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -72,47 +84,59 @@ fun ExercisesScreen(
             )
         }
 
+        // Selector de ejercicio.
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ExerciseType.entries.forEach { type ->
+                ExercisePickerCard(
+                    info = type.info,
+                    selected = type == exercise,
+                    onClick = { onExercise(type) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             // Columna izquierda: información del ejercicio.
             AppCard(modifier = Modifier.weight(1.2f), padding = 0.dp) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp)
+                        .height(150.dp)
                         .background(RehabTheme.colors.brandGradient),
                 ) {
                     Icon(
-                        Icons.Rounded.PanTool,
+                        info.icon,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.95f),
-                        modifier = Modifier.align(Alignment.Center).size(84.dp),
+                        modifier = Modifier.align(Alignment.Center).size(80.dp),
                     )
                     Row(
                         modifier = Modifier.align(Alignment.TopStart).padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Pill("Mano", container = Color.White.copy(alpha = 0.2f), content = Color.White)
-                        Pill("Motricidad fina", container = Color.White.copy(alpha = 0.2f), content = Color.White)
+                        Pill(info.area, container = Color.White.copy(alpha = 0.2f), content = Color.White)
+                        Pill(info.focus, container = Color.White.copy(alpha = 0.2f), content = Color.White)
                     }
                 }
                 Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column {
-                        Text(HAND_EXERCISE_NAME, style = MaterialTheme.typography.headlineSmall)
+                        Text(info.name, style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Mejora la coordinación y la movilidad de los dedos llevando la punta del " +
-                                "pulgar a la punta de cada dedo, en orden: índice, medio, anular y meñique.",
+                            info.description,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("≈ 2 min", icon = Icons.Rounded.Timer)
+                        Pill(info.duration, icon = Icons.Rounded.Timer)
                         Pill("Cámara frontal", icon = Icons.Rounded.Videocam)
                     }
                     Text("Cómo hacerlo", style = MaterialTheme.typography.titleMedium)
-                    Step(1, "Coloca la mano abierta frente a la cámara, con la palma hacia ella.")
-                    Step(2, "Con la punta del pulgar toca y suelta, en este orden: índice → medio → anular → meñique.")
-                    Step(3, "Al soltar el meñique se cuenta una repetición. Si tocas un dedo fuera de orden no avanza: toca el que sigue.")
+                    info.steps.forEachIndexed { i, step -> Step(i + 1, step) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -123,10 +147,7 @@ fun ExercisesScreen(
                     ) {
                         Icon(Icons.Rounded.Lightbulb, null, tint = RehabTheme.colors.warning)
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            "Busca buena iluminación y mantén toda la mano dentro de la imagen.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Text(info.tip, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -141,22 +162,48 @@ fun ExercisesScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     LevelOption(
                         title = "Fácil",
-                        description = "Cuenta el toque aunque los dedos queden un poco separados. Ideal para empezar.",
+                        description = info.easyText,
                         selected = level == HandLevel.FACIL,
                         onClick = { onLevel(HandLevel.FACIL) },
                     )
                     LevelOption(
                         title = "Difícil",
-                        description = "Exige un contacto más preciso entre la yema del pulgar y la de cada dedo.",
+                        description = info.hardText,
                         selected = level == HandLevel.DIFICIL,
                         onClick = { onLevel(HandLevel.DIFICIL) },
+                    )
+                }
+
+                if (exercise == ExerciseType.ELBOW_FLEXION) {
+                    Spacer(Modifier.height(24.dp))
+                    Text("Brazo a evaluar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ArmSide.entries.forEach { side ->
+                            FilterChip(
+                                selected = side == armSide,
+                                onClick = { onArmSide(side) },
+                                label = { Text(side.label, fontWeight = FontWeight.SemiBold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (armSide == ArmSide.AUTO) "Se usa el brazo que la cámara ve mejor (el que está de su lado)."
+                        else "Se mide solo el brazo ${armSide.label.lowercase()}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
                 Spacer(Modifier.height(24.dp))
                 Text("Repeticiones objetivo", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RepOptions.forEach { n ->
                         FilterChip(
                             selected = n == targetReps,
@@ -180,6 +227,59 @@ fun ExercisesScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Comenzar ejercicio", style = MaterialTheme.typography.titleMedium)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExercisePickerCard(
+    info: ExerciseInfo,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = modifier,
+    ) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(
+                        if (selected) RehabTheme.colors.brandGradient
+                        else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primaryContainer),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    info.icon,
+                    contentDescription = null,
+                    tint = if (selected) Color.White else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    info.area.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(info.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (selected) {
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -234,4 +334,3 @@ private fun LevelOption(title: String, description: String, selected: Boolean, o
         }
     }
 }
-

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nombres propios (ic_movacare_*): una dependencia trae recursos de plantilla
+     llamados ic_launcher_* con calificadores más específicos que pisarían a estos. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_movacare_background" />
+    <foreground android:drawable="@drawable/ic_movacare_foreground" />
+    <!-- Android 13+: iconos temáticos (el sistema tiñe la marca). -->
+    <monochrome android:drawable="@drawable/ic_movacare_foreground" />
+</adaptive-icon>

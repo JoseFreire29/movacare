@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -43,9 +42,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import com.huaweirehab.app.R
 import androidx.compose.ui.unit.dp
+import com.huaweirehab.exercise.ExerciseType
 import com.huaweirehab.exercise.hand.HandLevel
 import com.huaweirehab.exercise.hand.HandSessionResult
+import com.huaweirehab.exercise.range.ArmSide
+import com.huaweirehab.exercise.range.RangeSessionResult
 import com.huaweirehab.session.CloudSync
 import com.huaweirehab.session.SessionRepository
 import com.huaweirehab.session.SessionSummary
@@ -53,11 +58,13 @@ import com.huaweirehab.ui.exercises.ExercisesScreen
 import com.huaweirehab.ui.hand.HandExerciseScreen
 import com.huaweirehab.ui.history.HistoryScreen
 import com.huaweirehab.ui.home.HomeScreen
+import com.huaweirehab.ui.range.RangeExerciseScreen
+import com.huaweirehab.ui.results.RangeResultsScreen
 import com.huaweirehab.ui.results.SessionResultsScreen
 import com.huaweirehab.ui.theme.RehabTheme
 import kotlinx.coroutines.launch
 
-const val HAND_EXERCISE_NAME = "Oposición secuencial del pulgar"
+val HAND_EXERCISE_NAME = ExerciseType.THUMB_OPPOSITION.displayName
 
 enum class MainTab(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Rounded.Home),
@@ -65,12 +72,19 @@ enum class MainTab(val label: String, val icon: ImageVector) {
     PROGRESS("Progreso", Icons.Rounded.Insights),
 }
 
-data class SessionConfig(val level: HandLevel, val targetReps: Int)
+data class SessionConfig(
+    val exercise: ExerciseType,
+    val level: HandLevel,
+    val targetReps: Int,
+    // Solo flexión de codo: qué brazo se evalúa.
+    val armSide: ArmSide = ArmSide.AUTO,
+)
 
 // Flujo a pantalla completa (sin menú lateral): ejercicio en vivo -> dashboard.
 private sealed interface FullScreen {
     data class Live(val config: SessionConfig) : FullScreen
     data class Results(val result: HandSessionResult, val previous: SessionSummary?) : FullScreen
+    data class RangeResults(val result: RangeSessionResult, val previous: SessionSummary?) : FullScreen
 }
 
 @Composable
@@ -95,21 +109,39 @@ fun AppRoot() {
     LaunchedEffect(Unit) { syncNow() }
 
     var tab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var exercise by rememberSaveable { mutableStateOf(ExerciseType.THUMB_OPPOSITION) }
     var level by rememberSaveable { mutableStateOf(HandLevel.FACIL) }
     var targetReps by rememberSaveable { mutableStateOf(10) }
+    var armSide by rememberSaveable { mutableStateOf(ArmSide.AUTO) }
     var fullScreen by remember { mutableStateOf<FullScreen?>(null) }
 
-    val config = SessionConfig(level, targetReps)
+    val config = SessionConfig(exercise, level, targetReps, armSide)
     val startSession = { c: SessionConfig ->
+        exercise = c.exercise
         level = c.level
         targetReps = c.targetReps
+        armSide = c.armSide
         fullScreen = FullScreen.Live(c)
     }
 
     when (val fs = fullScreen) {
         is FullScreen.Live -> {
             BackHandler { fullScreen = null }
-            HandExerciseScreen(
+            if (fs.config.exercise != ExerciseType.THUMB_OPPOSITION) {
+                RangeExerciseScreen(
+                    config = fs.config,
+                    onClose = { fullScreen = null },
+                    onFinished = { result ->
+                        val previous = history.firstOrNull { it.exercise == result.exercise.displayName }
+                        if (result.durationMs > 0) {
+                            repository.add(SessionSummary.from(result))
+                            history = repository.load()
+                            syncNow()
+                        }
+                        fullScreen = FullScreen.RangeResults(result, previous)
+                    },
+                )
+            } else HandExerciseScreen(
                 config = fs.config,
                 onClose = { fullScreen = null },
                 onFinished = { result ->
@@ -129,7 +161,17 @@ fun AppRoot() {
             SessionResultsScreen(
                 result = fs.result,
                 previous = fs.previous,
-                onRepeat = { startSession(SessionConfig(fs.result.level, fs.result.targetReps)) },
+                onRepeat = { startSession(SessionConfig(ExerciseType.THUMB_OPPOSITION, fs.result.level, fs.result.targetReps)) },
+                onDone = { fullScreen = null; tab = MainTab.HOME },
+            )
+        }
+
+        is FullScreen.RangeResults -> {
+            BackHandler { fullScreen = null; tab = MainTab.HOME }
+            RangeResultsScreen(
+                result = fs.result,
+                previous = fs.previous,
+                onRepeat = { startSession(SessionConfig(fs.result.exercise, fs.result.level, fs.result.targetReps, armSide)) },
                 onDone = { fullScreen = null; tab = MainTab.HOME },
             )
         }
@@ -159,10 +201,14 @@ fun AppRoot() {
                         )
 
                         MainTab.EXERCISES -> ExercisesScreen(
+                            exercise = exercise,
                             level = level,
                             targetReps = targetReps,
+                            armSide = armSide,
+                            onExercise = { exercise = it },
                             onLevel = { level = it },
                             onTargetReps = { targetReps = it },
+                            onArmSide = { armSide = it },
                             onStart = { startSession(config) },
                         )
 
@@ -203,6 +249,13 @@ private fun MainShell(
                     modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
                 ) {
                     AppLogo()
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "MovaCare",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
             },
         ) {
@@ -246,6 +299,11 @@ fun AppLogo(size: Int = 48) {
             .background(RehabTheme.colors.brandGradient),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.PanTool, contentDescription = "HuaweiRehab", tint = Color.White, modifier = Modifier.size((size * 0.5f).dp))
+        Icon(
+            painterResource(R.drawable.ic_movacare_mark),
+            contentDescription = "MovaCare",
+            tint = Color.White,
+            modifier = Modifier.size((size * 0.62f).dp),
+        )
     }
 }

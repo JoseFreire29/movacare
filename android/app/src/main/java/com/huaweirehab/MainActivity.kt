@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.huaweirehab.ui.AppRoot
-import com.huaweirehab.ui.theme.HuaweiRehabTheme
+import com.huaweirehab.ui.theme.MovaCareTheme
 
 // Punto de entrada: tema + navegación (menú lateral -> ejercicio -> dashboard).
 // El permiso de cámara se pide al entrar al ejercicio, no al abrir la app.
@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            HuaweiRehabTheme {
+            MovaCareTheme {
                 AppRoot()
             }
         }

@@ -5,6 +5,7 @@ import android.util.Log
 import com.huaweirehab.exercise.hand.Finger
 import com.huaweirehab.exercise.hand.HandLevel
 import com.huaweirehab.exercise.hand.HandSessionResult
+import com.huaweirehab.exercise.range.RangeSessionResult
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -29,6 +30,11 @@ data class SessionSummary(
     val handVisibleRatio: Float? = null,
     val wrongTouches: Int? = null,
     val avgFingerMs: List<Long>? = null,
+    // Ejercicios por rango de movimiento (codo, muñeca): amplitud promedio y
+    // máxima en grados, y movimientos que se quedaron a medias.
+    val avgRangeDeg: Float? = null,
+    val maxRangeDeg: Float? = null,
+    val partialReps: Int? = null,
     // true cuando Huawei Cloud ya confirmó que la recibió.
     val synced: Boolean = false,
 ) {
@@ -50,6 +56,22 @@ data class SessionSummary(
             wrongTouches = result.wrongTouches,
             avgFingerMs = result.avgFingerMs.takeIf { it.size == 4 }
                 ?.let { m -> Finger.entries.map { m.getValue(it) } },
+        )
+
+        fun from(result: RangeSessionResult) = SessionSummary(
+            startedAtEpochMs = result.startedAtEpochMs,
+            exercise = result.exercise.displayName,
+            level = result.level,
+            targetReps = result.targetReps,
+            reps = result.repCount,
+            durationMs = result.durationMs,
+            score = result.score,
+            consistency = result.consistency,
+            repCycleMs = result.reps.map { it.cycleMs },
+            handVisibleRatio = result.visibleRatio,
+            avgRangeDeg = result.avgPeak,
+            maxRangeDeg = result.maxPeak,
+            partialReps = result.partialAttempts,
         )
     }
 }
@@ -123,6 +145,9 @@ class SessionRepository(context: Context) {
         s.handVisibleRatio?.let { put("handVisible", it.toDouble()) }
         s.wrongTouches?.let { put("wrongTouches", it) }
         s.avgFingerMs?.let { f -> put("fingerMs", JSONArray().apply { f.forEach { put(it) } }) }
+        s.avgRangeDeg?.let { put("avgRangeDeg", it.toDouble()) }
+        s.maxRangeDeg?.let { put("maxRangeDeg", it.toDouble()) }
+        s.partialReps?.let { put("partialReps", it) }
         put("synced", s.synced)
     }
 
@@ -142,6 +167,9 @@ class SessionRepository(context: Context) {
             handVisibleRatio = if (o.has("handVisible")) o.getDouble("handVisible").toFloat() else null,
             wrongTouches = if (o.has("wrongTouches")) o.getInt("wrongTouches") else null,
             avgFingerMs = o.optJSONArray("fingerMs")?.let { f -> (0 until f.length()).map { f.getLong(it) } },
+            avgRangeDeg = if (o.has("avgRangeDeg")) o.getDouble("avgRangeDeg").toFloat() else null,
+            maxRangeDeg = if (o.has("maxRangeDeg")) o.getDouble("maxRangeDeg").toFloat() else null,
+            partialReps = if (o.has("partialReps")) o.getInt("partialReps") else null,
             synced = o.optBoolean("synced", false),
         )
     }.getOrNull()

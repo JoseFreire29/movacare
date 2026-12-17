@@ -5,6 +5,7 @@ import com.huawei.hms.mlsdk.common.MLFrame
 import com.huawei.hms.mlsdk.handkeypoint.MLHandKeypointAnalyzerFactory
 import com.huawei.hms.mlsdk.handkeypoint.MLHandKeypointAnalyzerSetting
 import com.huaweirehab.core.model.DetectedHand
+import com.huaweirehab.core.model.FrameKeypoints
 import com.huaweirehab.core.model.HandKeypoint
 
 // Wrapper de Huawei ML Kit Hand Keypoint Detection. Aísla el SDK de Huawei
@@ -16,7 +17,7 @@ import com.huaweirehab.core.model.HandKeypoint
 // API verificada con javap sobre el SDK real (2.1.0.300 y 3.11.0.301):
 // getPointX()/getPointY()/getType()/getScore(), y TYPE_*_FOURTH = 4/8/12/16/20
 // para las puntas de los dedos (misma numeración que MediaPipe).
-class HandKeypointSource {
+class HandKeypointSource : KeypointDetector {
 
     private val analyzer by lazy {
         val setting = MLHandKeypointAnalyzerSetting.Factory()
@@ -32,9 +33,9 @@ class HandKeypointSource {
     @Volatile
     private var unavailable: Throwable? = null
 
-    fun analyze(
+    override fun analyze(
         bitmap: Bitmap,
-        onResult: (List<DetectedHand>) -> Unit,
+        onResult: (FrameKeypoints) -> Unit,
         onError: (Exception) -> Unit,
     ) {
         unavailable?.let {
@@ -63,12 +64,12 @@ class HandKeypointSource {
                         },
                     )
                 }
-                onResult(hands)
+                onResult(FrameKeypoints(hands, bitmap.width, bitmap.height))
             }
             .addOnFailureListener { e -> onError(e) }
     }
 
-    fun release() {
+    override fun release() {
         if (unavailable == null) runCatching { analyzer.stop() }
     }
 }

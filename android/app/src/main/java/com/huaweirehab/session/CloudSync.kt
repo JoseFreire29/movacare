@@ -96,6 +96,9 @@ class CloudSync(context: Context, private val repository: SessionRepository) {
         s.wrongTouches?.let { put("wrongTouches", it) }
         put("cycles", JSONArray().apply { s.repCycleMs.forEach { put(it) } })
         s.avgFingerMs?.let { f -> put("avgFingerMs", JSONArray().apply { f.forEach { put(it) } }) }
+        s.avgRangeDeg?.let { put("avgRangeDeg", it.toDouble()) }
+        s.maxRangeDeg?.let { put("maxRangeDeg", it.toDouble()) }
+        s.partialReps?.let { put("partialReps", it) }
     }
 
     private fun post(body: JSONObject) {

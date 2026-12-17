@@ -84,22 +84,23 @@ import com.huaweirehab.ui.components.Pill
 import com.huaweirehab.ui.components.ProgressRing
 import com.huaweirehab.ui.components.formatClock
 import com.huaweirehab.ui.theme.NumberStyle
-import com.huaweirehab.ui.theme.RehabTheme
+import com.huaweirehab.ui.live.Amber
+import com.huaweirehab.ui.live.COUNTDOWN_SECONDS
+import com.huaweirehab.ui.live.CameraPermissionGate
+import com.huaweirehab.ui.live.CompletedOverlay
+import com.huaweirehab.ui.live.CountdownOverlay
+import com.huaweirehab.ui.live.Glass
+import com.huaweirehab.ui.live.GlassBorder
+import com.huaweirehab.ui.live.HintBanner
+import com.huaweirehab.ui.live.HudMuted
+import com.huaweirehab.ui.live.HudText
+import com.huaweirehab.ui.live.LivePhase
+import com.huaweirehab.ui.live.LiveTopBar
+import com.huaweirehab.ui.live.StatusChip
+import com.huaweirehab.ui.live.TARGET_LOST_HINT_MS
+import com.huaweirehab.ui.live.Touch
+import com.huaweirehab.ui.live.levelText
 import kotlinx.coroutines.delay
-
-private enum class Phase { COUNTDOWN, ACTIVE, COMPLETED }
-
-private const val COUNTDOWN_SECONDS = 3
-private const val HAND_LOST_HINT_MS = 1_200L
-
-// Colores fijos del HUD: van sobre el video de la cámara, así que no dependen
-// del tema claro/oscuro.
-private val Glass = Color(0xCC0F141B)
-private val GlassBorder = Color(0x33FFFFFF)
-private val HudText = Color.White
-private val HudMuted = Color(0xB3FFFFFF)
-private val Touch = Color(0xFF4ADE80)
-private val Amber = Color(0xFFFBBF24)
 
 @Composable
 fun HandExerciseScreen(
@@ -118,7 +119,7 @@ private fun LiveSession(
     onClose: () -> Unit,
     onFinished: (HandSessionResult) -> Unit,
 ) {
-    var phase by remember { mutableStateOf(Phase.COUNTDOWN) }
+    var phase by remember { mutableStateOf(LivePhase.COUNTDOWN) }
     var countdown by remember { mutableIntStateOf(COUNTDOWN_SECONDS) }
     var sessionKey by remember { mutableIntStateOf(0) } // cambia al reiniciar
 
@@ -135,7 +136,7 @@ private fun LiveSession(
 
     // Cuenta regresiva -> activo.
     LaunchedEffect(sessionKey) {
-        phase = Phase.COUNTDOWN
+        phase = LivePhase.COUNTDOWN
         for (i in COUNTDOWN_SECONDS downTo 1) {
             countdown = i
             delay(1_000)
@@ -144,7 +145,7 @@ private fun LiveSession(
         val t = SystemClock.elapsedRealtime()
         recorder.start(t)
         activeSince = t
-        phase = Phase.ACTIVE
+        phase = LivePhase.ACTIVE
     }
 
     // Reloj de la UI.
@@ -157,14 +158,14 @@ private fun LiveSession(
 
     // Objetivo cumplido -> breve celebración -> dashboard.
     LaunchedEffect(phase) {
-        if (phase == Phase.COMPLETED) {
+        if (phase == LivePhase.COMPLETED) {
             delay(1_600)
             currentOnFinished(recorder.finish(SystemClock.elapsedRealtime()))
         }
     }
 
     val finishNow = {
-        if (phase == Phase.COUNTDOWN) onClose()
+        if (phase == LivePhase.COUNTDOWN) onClose()
         else currentOnFinished(recorder.finish(SystemClock.elapsedRealtime()))
     }
 
@@ -175,13 +176,13 @@ private fun LiveSession(
                 val t = SystemClock.elapsedRealtime()
                 val hand = frame.hands.firstOrNull()
                 if (hand != null) lastHandAt = t
-                if (phase == Phase.ACTIVE) {
+                if (phase == LivePhase.ACTIVE) {
                     val r = hand?.let(exercise::onHand)
                     reading = r
                     recorder.onReading(t, r)
                     reps = recorder.repCount
-                    if (reps >= config.targetReps) phase = Phase.COMPLETED
-                } else if (phase == Phase.COUNTDOWN) {
+                    if (reps >= config.targetReps) phase = LivePhase.COMPLETED
+                } else if (phase == LivePhase.COUNTDOWN) {
                     reading = null
                 }
             },
@@ -195,12 +196,13 @@ private fun LiveSession(
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent))),
         )
 
-        val handVisible = now - lastHandAt < HAND_LOST_HINT_MS
-        val elapsed = if (phase == Phase.COUNTDOWN || activeSince == 0L) 0L else now - activeSince
+        val handVisible = now - lastHandAt < TARGET_LOST_HINT_MS
+        val elapsed = if (phase == LivePhase.COUNTDOWN || activeSince == 0L) 0L else now - activeSince
 
         Box(modifier = Modifier.fillMaxSize().systemBarsPadding().padding(20.dp)) {
-            TopBar(
-                level = config.level,
+            LiveTopBar(
+                title = HAND_EXERCISE_NAME,
+                subtitle = levelText(config.level == HandLevel.FACIL),
                 elapsedMs = elapsed,
                 onBack = onClose,
                 modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
@@ -212,7 +214,7 @@ private fun LiveSession(
                 reading = reading,
                 threshold = config.level.nivel.toFloat(),
                 handVisible = handVisible,
-                active = phase == Phase.ACTIVE,
+                active = phase == LivePhase.ACTIVE,
                 onRestart = {
                     sessionKey++
                     reading = null
@@ -225,7 +227,7 @@ private fun LiveSession(
             )
 
             AnimatedVisibility(
-                visible = phase == Phase.ACTIVE && !handVisible,
+                visible = phase == LivePhase.ACTIVE && !handVisible,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.BottomStart),
@@ -237,7 +239,7 @@ private fun LiveSession(
                 )
             }
             AnimatedVisibility(
-                visible = phase == Phase.ACTIVE && handVisible && reps == 0 && elapsed < 8_000,
+                visible = phase == LivePhase.ACTIVE && handVisible && reps == 0 && elapsed < 8_000,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.BottomStart),
@@ -250,42 +252,14 @@ private fun LiveSession(
             }
         }
 
-        if (phase == Phase.COUNTDOWN) CountdownOverlay(countdown)
+        if (phase == LivePhase.COUNTDOWN) CountdownOverlay("Coloca tu mano frente a la cámara", countdown)
         AnimatedVisibility(
-            visible = phase == Phase.COMPLETED,
+            visible = phase == LivePhase.COMPLETED,
             enter = fadeIn() + scaleIn(initialScale = 0.8f),
             modifier = Modifier.align(Alignment.Center),
         ) {
             CompletedOverlay(config.targetReps)
         }
-    }
-}
-
-@Composable
-private fun TopBar(level: HandLevel, elapsedMs: Long, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        FilledIconButton(
-            onClick = onBack,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Glass, contentColor = HudText),
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Salir")
-        }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(HAND_EXERCISE_NAME, style = MaterialTheme.typography.titleLarge, color = HudText)
-            Text(
-                "Nivel ${if (level == HandLevel.FACIL) "fácil" else "difícil"}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = HudMuted,
-            )
-        }
-        Spacer(Modifier.weight(1f))
-        Pill(
-            formatClock(elapsedMs),
-            icon = Icons.Rounded.Timer,
-            container = Glass,
-            content = HudText,
-        )
     }
 }
 
@@ -387,21 +361,6 @@ private fun SidePanel(
     }
 }
 
-@Composable
-private fun StatusChip(text: String, color: Color, icon: ImageVector) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.16f))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, color = color, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
 // Los 4 dedos de la secuencia: hechos (verde con check), el que toca ahora
 // (resaltado) y los pendientes (apagados).
 @Composable
@@ -490,119 +449,5 @@ private fun ProximityMeter(fingerLabel: String, distance: Float?, threshold: Flo
             style = MaterialTheme.typography.labelSmall,
             color = HudMuted,
         )
-    }
-}
-
-@Composable
-private fun HintBanner(icon: ImageVector, text: String, accent: Color) {
-    Row(
-        modifier = Modifier
-            .padding(end = 320.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Glass)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = accent)
-        Spacer(Modifier.width(12.dp))
-        Text(text, color = HudText, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun CountdownOverlay(value: Int) {
-    val scale = remember { Animatable(1f) }
-    LaunchedEffect(value) {
-        scale.snapTo(1.4f)
-        scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
-    }
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Coloca tu mano frente a la cámara", style = MaterialTheme.typography.titleLarge, color = HudText)
-            Spacer(Modifier.height(20.dp))
-            Box(
-                modifier = Modifier
-                    .size(150.dp)
-                    .scale(scale.value)
-                    .clip(CircleShape)
-                    .background(RehabTheme.colors.brandGradient),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (value > 0) value.toString() else "¡Ya!",
-                    style = NumberStyle.copy(fontSize = 72.sp),
-                    color = Color.White,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompletedOverlay(target: Int) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(32.dp))
-            .background(Glass)
-            .padding(horizontal = 48.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(Icons.Rounded.EmojiEvents, null, tint = Amber, modifier = Modifier.size(64.dp))
-        Spacer(Modifier.height(12.dp))
-        Text("¡Objetivo cumplido!", style = MaterialTheme.typography.headlineMedium, color = HudText)
-        Text(
-            "Completaste $target repeticiones.\nPreparando tus resultados…",
-            style = MaterialTheme.typography.bodyLarge,
-            color = HudMuted,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun CameraPermissionGate(onClose: () -> Unit, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    var granted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
-        )
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
-    LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
-
-    if (granted) {
-        content()
-        return
-    }
-    Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(32.dp).width(460.dp),
-        ) {
-            Box(
-                Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Videocam, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
-            }
-            Text("Necesitamos tu cámara", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "HuaweiRehab analiza el movimiento de tu mano con la cámara frontal. Las imágenes no se guardan ni se envían.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onClose) { Text("Volver") }
-                Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text("Permitir cámara") }
-            }
-        }
     }
 }

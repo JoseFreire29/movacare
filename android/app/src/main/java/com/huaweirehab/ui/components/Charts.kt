@@ -32,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import com.huaweirehab.exercise.hand.Finger
 import com.huaweirehab.exercise.hand.TouchSample
 import com.huaweirehab.exercise.hand.RepRecord
+import com.huaweirehab.exercise.range.AngleSample
+import com.huaweirehab.exercise.range.RangeRep
 import com.huaweirehab.ui.theme.RehabTheme
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -351,3 +353,112 @@ fun ColumnChart(
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// 3) Ángulo en el tiempo (ejercicios por rango de movimiento: codo, muñeca).
+//    Línea = ángulo medido; franja verde = zona objetivo; línea punteada
+//    inferior = límite del reposo. Franjas grises = la cámara no vio la mano
+//    o el brazo. Las líneas verticales numeradas marcan cada repetición.
+// ---------------------------------------------------------------------------
+@Composable
+fun AngleTimelineChart(
+    samples: List<AngleSample>,
+    reps: List<RangeRep>,
+    durationMs: Long,
+    restMax: Float,
+    targetMin: Float,
+    modifier: Modifier = Modifier,
+) {
+    val ink = chartInk()
+    val notSeen = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+    val measurer = rememberTextMeasurer()
+    var inspectX by remember { mutableStateOf<Float?>(null) }
+    val axisStyle = TextStyle(color = ink.axisText, fontSize = 11.sp)
+    val tMax = (maxOf(durationMs, samples.lastOrNull()?.tMs ?: 0L).coerceAtLeast(1L)) / 1000f
+    val yMax = remember(samples, targetMin) {
+        val raw = maxOf(samples.maxOfOrNull { it.angle ?: 0f } ?: 0f, targetMin) * 1.12f
+        val step = niceStep(raw, 4)
+        ceil(raw / step) * step
+    }
+
+    Canvas(modifier = modifier.inspectable { inspectX = it }) {
+        val plot = Plot(left = 44.dp.toPx(), top = 18.dp.toPx(), right = size.width - 8.dp.toPx(), bottom = size.height - 24.dp.toPx())
+        fun xOf(tSec: Float) = plot.left + (tSec / tMax).coerceIn(0f, 1f) * plot.width
+        fun yOf(v: Float) = plot.bottom - (v / yMax).coerceIn(0f, 1f) * plot.height
+
+        // Zona objetivo.
+        drawRect(ink.contactZone, Offset(plot.left, plot.top), Size(plot.width, yOf(targetMin) - plot.top))
+        drawYGrid(plot, yMax, niceStep(yMax, 4), ink, measurer, axisStyle, "°")
+        drawLine(
+            ink.success, Offset(plot.left, yOf(targetMin)), Offset(plot.right, yOf(targetMin)),
+            strokeWidth = 1.5.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+        )
+        drawLine(
+            ink.accent, Offset(plot.left, yOf(restMax)), Offset(plot.right, yOf(restMax)),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+        )
+
+        // Eje X en segundos.
+        val xStep = niceStep(tMax, 6)
+        var t = 0f
+        while (t <= tMax + 1e-3f) {
+            val layout = measurer.measure("${formatTick(t)} s", axisStyle)
+            drawText(layout, topLeft = Offset((xOf(t) - layout.size.width / 2f).coerceIn(plot.left - 8.dp.toPx(), size.width - layout.size.width), plot.bottom + 6.dp.toPx()))
+            t += xStep
+        }
+
+        // Tramos sin detección + línea del ángulo (cortada donde no se vio).
+        var path: Path? = null
+        samples.forEachIndexed { i, s ->
+            val x = xOf(s.tMs / 1000f)
+            if (s.angle == null) {
+                val next = samples.getOrNull(i + 1)?.tMs ?: (s.tMs + 100)
+                drawRect(notSeen, Offset(x, plot.top), Size(maxOf(xOf(next / 1000f) - x, 1f), plot.height))
+                path?.let { drawPath(it, ink.series, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                path = null
+            } else {
+                val y = yOf(s.angle)
+                path = (path ?: Path().apply { moveTo(x, y) }).apply { lineTo(x, y) }
+            }
+        }
+        path?.let { drawPath(it, ink.series, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+
+        // Repeticiones.
+        val labelEvery = ceil(reps.size / 20f).toInt().coerceAtLeast(1)
+        reps.forEach { rep ->
+            val x = xOf(rep.completedAtMs / 1000f)
+            drawLine(
+                ink.accent, Offset(x, plot.top), Offset(x, plot.bottom),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
+            )
+            if ((rep.number - 1) % labelEvery == 0) {
+                val layout = measurer.measure(rep.number.toString(), axisStyle.copy(fontWeight = FontWeight.SemiBold))
+                drawText(layout, topLeft = Offset(x - layout.size.width / 2f, plot.top - layout.size.height - 2.dp.toPx()))
+            }
+        }
+
+        inspectX?.let { px ->
+            if (samples.isEmpty()) return@let
+            val x = px.coerceIn(plot.left, plot.right)
+            val tSec = (x - plot.left) / plot.width * tMax
+            val nearest = samples.minBy { kotlin.math.abs(it.tMs / 1000f - tSec) }
+            val nx = xOf(nearest.tMs / 1000f)
+            drawLine(ink.accent, Offset(nx, plot.top), Offset(nx, plot.bottom), strokeWidth = 1.5.dp.toPx())
+            val angle = nearest.angle
+            if (angle != null) drawCircle(ink.series, 4.dp.toPx(), Offset(nx, yOf(angle)))
+            val done = reps.count { it.completedAtMs <= nearest.tMs }
+            drawTooltip(
+                Offset(nx, if (angle != null) yOf(angle) else plot.top + plot.height / 2),
+                listOf(
+                    "${formatDecimal(nearest.tMs / 1000f)} s",
+                    if (angle == null) "No visible" else "Ángulo: ${angle.toInt()}°",
+                    "Repeticiones: $done",
+                ),
+                ink, measurer, plot,
+            )
+        }
+    }
+}

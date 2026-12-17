@@ -22,17 +22,22 @@ data class DetectedHand(
     companion object {
         const val WRIST = 0
         const val THUMB_TIP = 4
+        const val INDEX_MCP = 5
         const val INDEX_TIP = 8
+        const val MIDDLE_MCP = 9
         const val MIDDLE_TIP = 12
         const val RING_TIP = 16
+        const val PINKY_MCP = 17
         const val PINKY_TIP = 20
     }
 }
 
-// Resultado de analizar un frame: manos detectadas, en coordenadas del bitmap
-// analizado (width x height).
+// Resultado de analizar un frame, en coordenadas del bitmap analizado
+// (width x height): manos (Hand Keypoint) o cuerpos (Skeleton), según el
+// modelo que use el ejercicio.
 data class FrameKeypoints(
     val hands: List<DetectedHand>,
     val width: Int,
     val height: Int,
+    val bodies: List<DetectedBody> = emptyList(),
 )

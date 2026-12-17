@@ -3,6 +3,7 @@ package com.huaweirehab.core.camera
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.huaweirehab.core.model.DetectedBody
 import com.huaweirehab.core.model.DetectedHand
 
 // Mapea coordenadas del bitmap analizado (srcWidth x srcHeight) al espacio de
@@ -59,6 +60,52 @@ fun DrawScope.drawHands(hands: List<DetectedHand>, mapper: ImageToViewMapper) {
                 color = PointColor,
                 radius = 7f,
                 center = mapper.map(keypoint.x, keypoint.y),
+            )
+        }
+    }
+}
+
+// Esqueleto del cuerpo (Skeleton Detection): hombros, brazos, tronco y
+// piernas. Las articulaciones de `highlight` (el brazo que se evalúa) se
+// dibujan más gruesas y en otro color para que el paciente vea qué se mide.
+private val BODY_CONNECTIONS = listOf(
+    DetectedBody.HEAD_TOP to DetectedBody.NECK,
+    DetectedBody.NECK to DetectedBody.RIGHT_SHOULDER,
+    DetectedBody.NECK to DetectedBody.LEFT_SHOULDER,
+    DetectedBody.RIGHT_SHOULDER to DetectedBody.RIGHT_ELBOW,
+    DetectedBody.RIGHT_ELBOW to DetectedBody.RIGHT_WRIST,
+    DetectedBody.LEFT_SHOULDER to DetectedBody.LEFT_ELBOW,
+    DetectedBody.LEFT_ELBOW to DetectedBody.LEFT_WRIST,
+    DetectedBody.RIGHT_SHOULDER to DetectedBody.RIGHT_HIP,
+    DetectedBody.LEFT_SHOULDER to DetectedBody.LEFT_HIP,
+    DetectedBody.RIGHT_HIP to DetectedBody.LEFT_HIP,
+    DetectedBody.RIGHT_HIP to DetectedBody.RIGHT_KNEE,
+    DetectedBody.RIGHT_KNEE to DetectedBody.RIGHT_ANKLE,
+    DetectedBody.LEFT_HIP to DetectedBody.LEFT_KNEE,
+    DetectedBody.LEFT_KNEE to DetectedBody.LEFT_ANKLE,
+)
+
+private val HighlightColor = Color(0xFF4ADE80)
+
+fun DrawScope.drawBodies(bodies: List<DetectedBody>, mapper: ImageToViewMapper, highlight: Set<Int> = emptySet()) {
+    bodies.forEach { body ->
+        BODY_CONNECTIONS.forEach { (from, to) ->
+            val a = body.joint(from) ?: return@forEach
+            val b = body.joint(to) ?: return@forEach
+            val hot = from in highlight && to in highlight
+            drawLine(
+                color = if (hot) HighlightColor else BoneColor,
+                start = mapper.map(a.x, a.y),
+                end = mapper.map(b.x, b.y),
+                strokeWidth = if (hot) 10f else 5f,
+            )
+        }
+        body.joints.filter { it.isValid }.forEach { joint ->
+            val hot = joint.type in highlight
+            drawCircle(
+                color = if (hot) HighlightColor else PointColor,
+                radius = if (hot) 12f else 8f,
+                center = mapper.map(joint.x, joint.y),
             )
         }
     }

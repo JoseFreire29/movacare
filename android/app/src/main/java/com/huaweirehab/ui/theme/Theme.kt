@@ -129,7 +129,7 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun HuaweiRehabTheme(
+fun MovaCareTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {

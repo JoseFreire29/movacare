@@ -1,4 +1,4 @@
-# HuaweiRehab — Android (en construcción)
+# MovaCare — Android
 
 Este módulo es la app Android de MovaCare. Empezó como una migración del prototipo anterior en Python/MediaPipe (que no se incluye en este repositorio) y se construyó por fases.
 

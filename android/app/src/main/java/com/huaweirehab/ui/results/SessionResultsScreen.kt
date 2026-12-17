@@ -91,13 +91,23 @@ fun SessionResultsScreen(
             .padding(horizontal = 28.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Header(result, onRepeat, onDone)
+        ResultsHeader(
+            subtitle = "$HAND_EXERCISE_NAME · ${formatSessionDate(result.startedAtEpochMs)} · " +
+                "Nivel ${if (result.level == HandLevel.FACIL) "fácil" else "difícil"}",
+            onRepeat = onRepeat,
+            onDone = onDone,
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ScoreCard(result, previous, Modifier.weight(0.9f).fillMaxHeight())
+            ScoreCard(
+                score = result.score,
+                previousScore = previous?.score,
+                explanation = "Combina objetivo cumplido, orden de los dedos, regularidad del ritmo y visibilidad de la mano.",
+                modifier = Modifier.weight(0.9f).fillMaxHeight(),
+            )
             Column(modifier = Modifier.weight(2.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     StatTile(
@@ -244,15 +254,14 @@ fun SessionResultsScreen(
 }
 
 @Composable
-private fun Header(result: HandSessionResult, onRepeat: () -> Unit, onDone: () -> Unit) {
+internal fun ResultsHeader(subtitle: String, onRepeat: () -> Unit, onDone: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onDone) { Icon(Icons.Rounded.Close, contentDescription = "Cerrar") }
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text("Resultados de la sesión", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "$HAND_EXERCISE_NAME · ${formatSessionDate(result.startedAtEpochMs)} · " +
-                    "Nivel ${if (result.level == HandLevel.FACIL) "fácil" else "difícil"}",
+                subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -272,7 +281,7 @@ private fun Header(result: HandSessionResult, onRepeat: () -> Unit, onDone: () -
 }
 
 @Composable
-private fun ScoreCard(result: HandSessionResult, previous: SessionSummary?, modifier: Modifier = Modifier) {
+internal fun ScoreCard(score: Int, previousScore: Int?, explanation: String, modifier: Modifier = Modifier) {
     AppCard(modifier = modifier) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -282,20 +291,20 @@ private fun ScoreCard(result: HandSessionResult, previous: SessionSummary?, modi
             Text("Puntuación", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             ProgressRing(
-                progress = result.score / 100f,
+                progress = score / 100f,
                 strokeWidth = 14.dp,
                 modifier = Modifier.size(150.dp),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(result.score.toString(), style = NumberStyle.copy(fontSize = 48.sp))
+                    Text(score.toString(), style = NumberStyle.copy(fontSize = 48.sp))
                     Text("de 100", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text(scoreLabel(result.score), style = MaterialTheme.typography.titleLarge)
-            if (previous != null) {
+            Text(scoreLabel(score), style = MaterialTheme.typography.titleLarge)
+            if (previousScore != null) {
                 Spacer(Modifier.height(8.dp))
-                val diff = result.score - previous.score
+                val diff = score - previousScore
                 val (icon, text, color, container) = when {
                     diff > 0 -> Quad(Icons.AutoMirrored.Rounded.TrendingUp, "+$diff vs. sesión anterior", RehabTheme.colors.success, RehabTheme.colors.successContainer)
                     diff < 0 -> Quad(Icons.AutoMirrored.Rounded.TrendingDown, "$diff vs. sesión anterior", RehabTheme.colors.warning, RehabTheme.colors.warningContainer)
@@ -305,7 +314,7 @@ private fun ScoreCard(result: HandSessionResult, previous: SessionSummary?, modi
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                "Combina objetivo cumplido, orden de los dedos, regularidad del ritmo y visibilidad de la mano.",
+                explanation,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -314,10 +323,10 @@ private fun ScoreCard(result: HandSessionResult, previous: SessionSummary?, modi
     }
 }
 
-private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+internal data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
 @Composable
-private fun EmptyChart(message: String) {
+internal fun EmptyChart(message: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -333,12 +342,12 @@ private fun EmptyChart(message: String) {
 // Análisis automático en lenguaje sencillo.
 // ---------------------------------------------------------------------------
 
-private enum class InsightKind { GOOD, INFO, WARN }
+internal enum class InsightKind { GOOD, INFO, WARN }
 
-private data class Insight(val kind: InsightKind, val icon: ImageVector, val title: String, val body: String)
+internal data class Insight(val kind: InsightKind, val icon: ImageVector, val title: String, val body: String)
 
 @Composable
-private fun InsightRow(insight: Insight) {
+internal fun InsightRow(insight: Insight) {
     val (tint, container) = when (insight.kind) {
         InsightKind.GOOD -> RehabTheme.colors.success to RehabTheme.colors.successContainer
         InsightKind.WARN -> RehabTheme.colors.warning to RehabTheme.colors.warningContainer

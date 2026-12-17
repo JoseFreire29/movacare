@@ -101,6 +101,11 @@ dependencies {
     implementation("com.huawei.hms:ml-computer-vision-handkeypoint:3.11.0.301")
     implementation("com.huawei.hms:ml-computer-vision-handkeypoint-model:3.7.0.301")
 
+    // HMS ML Kit — Skeleton Detection (14 articulaciones del cuerpo), para la
+    // flexión/extensión de codo. API verificada con javap sobre 3.11.0.301.
+    implementation("com.huawei.hms:ml-computer-vision-skeleton:3.11.0.301")
+    implementation("com.huawei.hms:ml-computer-vision-skeleton-model:3.11.0.301")
+
     // Iconos Material (versión fijada por el BOM de Compose).
     implementation("androidx.compose.material:material-icons-extended")
 

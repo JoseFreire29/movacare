@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Marca MovaCare sola (sin fondo), para el logo dentro de la app. Se tiñe
+     con el color del Icon de Compose. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <group
+        android:translateX="-22"
+        android:translateY="-20">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M46.5,31a7.5,7.5 0,1 0,15 0a7.5,7.5 0,1 0,-15 0z" />
+        <path
+            android:pathData="M31,77 L37,45 Q38.5,39 42.5,43.5 L54,58 L65.5,43.5 Q69.5,39 71,45 L77,77"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

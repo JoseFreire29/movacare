@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Timer
@@ -56,7 +55,6 @@ import com.huaweirehab.exercise.hand.HandLevel
 import com.huaweirehab.session.CloudStatus
 import com.huaweirehab.session.OverallStats
 import com.huaweirehab.session.SessionSummary
-import com.huaweirehab.ui.HAND_EXERCISE_NAME
 import com.huaweirehab.ui.SessionConfig
 import com.huaweirehab.ui.components.AppCard
 import com.huaweirehab.ui.components.ColumnChart
@@ -71,6 +69,7 @@ import com.huaweirehab.ui.components.greetingFor
 import com.huaweirehab.ui.components.scoreLabel
 import com.huaweirehab.ui.components.startOfDay
 import com.huaweirehab.ui.components.weekdayInitial
+import com.huaweirehab.ui.exercises.info
 import com.huaweirehab.ui.theme.NumberStyle
 import com.huaweirehab.ui.theme.RehabTheme
 
@@ -283,6 +282,7 @@ private fun HeroCard(
     onConfigure: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val info = config.exercise.info
     Box(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
@@ -291,24 +291,24 @@ private fun HeroCard(
     ) {
         // Ícono decorativo grande de fondo.
         Icon(
-            Icons.Rounded.PanTool,
+            info.icon,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.10f),
             modifier = Modifier.align(Alignment.CenterEnd).size(180.dp),
         )
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill(
-                "Ejercicio recomendado",
+                "Tu ejercicio · ${info.area}",
                 container = Color.White.copy(alpha = 0.18f),
                 content = Color.White,
             )
             Text(
-                HAND_EXERCISE_NAME,
+                info.name,
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White,
             )
             Text(
-                "Con el pulgar toca el índice, el medio, el anular y el meñique, en orden. " +
+                "${info.summary} " +
                     "${config.targetReps} repeticiones · nivel ${if (config.level == HandLevel.FACIL) "fácil" else "difícil"}.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Color.White.copy(alpha = 0.85f),
@@ -335,7 +335,7 @@ private fun HeroCard(
                 ) {
                     Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Configurar")
+                    Text("Cambiar ejercicio")
                 }
             }
         }

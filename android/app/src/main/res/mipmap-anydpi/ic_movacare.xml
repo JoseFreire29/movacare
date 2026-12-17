@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono para Android 7 (API 24-25), que no tiene iconos adaptativos:
+     cuadrado redondeado con el degradado y la marca MovaCare. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M24,4h60a20,20 0,0 1,20 20v60a20,20 0,0 1,-20 20h-60a20,20 0,0 1,-20 -20v-60a20,20 0,0 1,20 -20z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0" android:startY="0"
+                android:endX="108" android:endY="108">
+                <item android:offset="0" android:color="#FFE63946" />
+                <item android:offset="0.55" android:color="#FFB5121B" />
+                <item android:offset="1" android:color="#FF7A0B26" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.85"
+        android:scaleY="0.85">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M46.5,31a7.5,7.5 0,1 0,15 0a7.5,7.5 0,1 0,-15 0z" />
+        <path
+            android:pathData="M31,77 L37,45 Q38.5,39 42.5,43.5 L54,58 L65.5,43.5 Q69.5,39 71,45 L77,77"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

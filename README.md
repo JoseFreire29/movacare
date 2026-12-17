@@ -1,22 +1,22 @@
 # MovaCare
 
-**Rehabilitación de mano en casa con IA en el dispositivo Huawei.**
-*Home-based hand rehabilitation powered by on-device AI on Huawei devices.*
+**Rehabilitación de mano, muñeca y codo en casa con IA en el dispositivo Huawei.**
+*Home-based upper-limb rehabilitation powered by on-device AI on Huawei devices.*
 
 Proyecto del equipo **Layer8** (Universidad de las Américas, Ecuador) para la **Huawei ICT Competition – Innovation Competition (Latin America)**.
 
 ## Qué hace
 
-1. El paciente hace ejercicios de oposición de dedos frente a la cámara de su tablet o teléfono Huawei.
-2. **Huawei HMS ML Kit (Hand Keypoint Detection)** detecta 21 puntos de la mano en tiempo real, dentro del dispositivo. El video nunca sale del equipo.
-3. La app cuenta las repeticiones, revisa el orden de los dedos y mide el tiempo de cada dedo. Al terminar muestra la puntuación y guarda el historial.
+1. El paciente hace ejercicios frente a la cámara de su tablet o teléfono Huawei: **oposición secuencial del pulgar**, **desviación lateral de muñeca** y **flexión y extensión de codo**.
+2. **Huawei HMS ML Kit** analiza el movimiento en tiempo real, dentro del dispositivo: **Hand Keypoint Detection** (21 puntos de la mano) para el pulgar y la muñeca, y **Skeleton Detection** (14 articulaciones del cuerpo) para el codo. El video nunca sale del equipo.
+3. La app cuenta las repeticiones y mide la calidad del movimiento: el orden y el tiempo de cada dedo en el pulgar, y el rango de movimiento en grados en muñeca y codo. Al terminar muestra la puntuación y guarda el historial.
 4. Solo el resumen numérico de cada sesión se sincroniza con el backend. El fisioterapeuta lo ve en un **panel web**.
 
 ## Estructura del repositorio
 
 | Carpeta | Contenido |
 |---|---|
-| [`android/`](android/) | App Android (Kotlin, Jetpack Compose, CameraX, HMS ML Kit, AppGallery Connect) y 11 tests unitarios |
+| [`android/`](android/) | App Android (Kotlin, Jetpack Compose, CameraX, HMS ML Kit, AppGallery Connect) y 20 tests unitarios |
 | [`cloud/`](cloud/) | Backend (Python, FastAPI) y panel web del fisioterapeuta, con instalador para Huawei Cloud ECS |
 | [`.cloudbuild/`](.cloudbuild/) | Build en Huawei Cloud CodeArts: compila el APK, corre los tests y publica el APK |
 | [`HUAWEI_CLOUD_CODEARTS.md`](HUAWEI_CLOUD_CODEARTS.md) | Guía para configurar CodeArts Repo, Build, Pipeline y Release Repos |

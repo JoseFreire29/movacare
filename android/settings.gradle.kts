@@ -17,5 +17,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HuaweiRehab"
+rootProject.name = "MovaCare"
 include(":app")

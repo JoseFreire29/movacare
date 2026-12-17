@@ -18,6 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.huaweirehab.exercise.ExerciseType
+import com.huaweirehab.ui.exercises.info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -55,17 +61,32 @@ fun HistoryScreen(
     history: List<SessionSummary>,
     onClear: () -> Unit,
     onStart: () -> Unit,
+) = HistoryContent(history, onClear, onStart)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HistoryContent(
+    allHistory: List<SessionSummary>,
+    onClear: () -> Unit,
+    onStart: () -> Unit,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
+    // Filtro por ejercicio (null = todos).
+    var filter by remember { mutableStateOf<ExerciseType?>(null) }
 
-    if (history.isEmpty()) {
+    if (allHistory.isEmpty()) {
         EmptyHistory(onStart)
         return
     }
 
+    val history = remember(allHistory, filter) {
+        if (filter == null) allHistory else allHistory.filter { it.exercise == filter!!.displayName }
+    }
     val stats = remember(history) { OverallStats.from(history) }
     // Últimas 15 sesiones, de la más antigua a la más reciente.
     val recent = remember(history) { history.take(15).reversed() }
+    // En codo y muñeca se grafica el rango de movimiento; en el resto, el tiempo por repetición.
+    val showRange = filter != null && filter != ExerciseType.THUMB_OPPOSITION
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -91,6 +112,36 @@ fun HistoryScreen(
         }
 
         item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf<ExerciseType?>(null) + ExerciseType.entries).forEach { type ->
+                    FilterChip(
+                        selected = filter == type,
+                        onClick = { filter = type },
+                        label = { Text(type?.info?.name ?: "Todos") },
+                        leadingIcon = type?.let { t -> { Icon(t.info.icon, null, modifier = Modifier.size(18.dp)) } },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    )
+                }
+            }
+        }
+
+        if (history.isEmpty()) {
+            item {
+                Text(
+                    "Aún no hay sesiones de este ejercicio.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 24.dp),
+                )
+            }
+            return@LazyColumn
+        }
+
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -109,6 +160,20 @@ fun HistoryScreen(
                     )
                 }
                 AppCard(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    if (showRange) {
+                        SectionHeader("Rango de movimiento promedio", subtitle = "Más grados = movimiento más amplio")
+                        Spacer(Modifier.height(16.dp))
+                        ColumnChart(
+                            values = recent.map { it.avgRangeDeg ?: 0f },
+                            labels = recent.indices.map { (it + 1).toString() },
+                            tooltipTitle = { formatSessionDate(recent[it].startedAtEpochMs) },
+                            valueFormatter = { "${it.toInt()}°" },
+                            axisSuffix = "°",
+                            highlightIndex = recent.lastIndex,
+                            modifier = Modifier.fillMaxWidth().height(200.dp),
+                        )
+                        return@AppCard
+                    }
                     SectionHeader("Tiempo medio por repetición", subtitle = "Menos segundos = movimiento más ágil")
                     Spacer(Modifier.height(16.dp))
                     ColumnChart(
@@ -142,7 +207,7 @@ fun HistoryScreen(
             onDismissRequest = { confirmClear = false },
             icon = { Icon(Icons.Rounded.DeleteOutline, null) },
             title = { Text("¿Borrar el historial?") },
-            text = { Text("Se eliminarán las ${history.size} sesiones guardadas en este dispositivo. No se puede deshacer.") },
+            text = { Text("Se eliminarán las ${allHistory.size} sesiones guardadas en este dispositivo. No se puede deshacer.") },
             confirmButton = {
                 Button(onClick = { confirmClear = false; onClear() }) { Text("Borrar") }
             },
@@ -157,7 +222,7 @@ fun HistoryScreen(
 private fun SessionRow(s: SessionSummary) {
     AppCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.PanTool, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, size = 44.dp)
+            IconBadge(ExerciseType.fromDisplayName(s.exercise)?.info?.icon ?: Icons.Rounded.PanTool, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, size = 44.dp)
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(s.exercise, style = MaterialTheme.typography.titleMedium)
@@ -170,7 +235,8 @@ private fun SessionRow(s: SessionSummary) {
             Pill(if (s.level == HandLevel.FACIL) "Fácil" else "Difícil")
             Metric("Reps", "${s.reps}/${s.targetReps}")
             Metric("Duración", formatClock(s.durationMs))
-            Metric("Por rep.", formatSeconds(s.avgCycleMs))
+            if (s.avgRangeDeg != null) Metric("Rango", "${s.avgRangeDeg.toInt()}°")
+            else Metric("Por rep.", formatSeconds(s.avgCycleMs))
             Spacer(Modifier.width(8.dp))
             ProgressRing(progress = s.score / 100f, strokeWidth = 5.dp, modifier = Modifier.size(52.dp)) {
                 Text(s.score.toString(), style = NumberStyle.copy(fontSize = 16.sp))

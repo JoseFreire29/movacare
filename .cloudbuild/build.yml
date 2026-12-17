@@ -37,7 +37,7 @@ steps:
             export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
             echo "SDK original: $SDK_SRC"
             echo "Plataformas disponibles:"; ls "$SDK/platforms"; echo "Build-tools:"; ls "$SDK/build-tools"
-            # 11 tests unitarios (conteo de repeticiones, orden de los dedos, puntuación)
+            # 20 tests unitarios (conteo de repeticiones, orden de los dedos, ángulos de codo y muñeca, puntuación)
             # + APK de depuración. Si un test falla, el build falla.
             bash ./gradlew testDebugUnitTest assembleDebug -Dorg.gradle.daemon=false --stacktrace
             mkdir -p ../release
