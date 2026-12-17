@@ -1,0 +1,52 @@
+# Entornos virtuales
+venv/
+env/
+.env
+
+# Caché de Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Archivos del sistema macOS
+.DS_Store
+
+# Archivos de datos generados por los usuarios
+datos/
+*.xlsx
+*.csv
+
+# Imágenes y videos pesados
+*.png
+*.jpg
+*.mp4
+assets/vid/
+!assets/img/*.png
+!assets/img/*.jpg
+
+# Base de datos local del backend MovaCare Cloud
+*.db
+
+# Documentos del equipo con datos personales (no van al repositorio)
+*.docx
+entregables_sala*/
+
+# Reportes de pacientes generados por la app de escritorio (datos personales)
+datos/
+*.xlsx
+# Claves locales
+.env
+
+# Prototipo anterior en Python/MediaPipe (no es parte de MovaCare para Huawei).
+# Se conserva en esta carpeta, pero no se sube a los repositorios.
+/README_prototipo_python.md
+/Contexto completo.md
+/assets/
+/pruebas_y_scripts/
+/deteccion.py
+/guardar_datos.py
+/interfaz.py
+/manos.py
+/muneca_abd_add.py
+/munecas.py

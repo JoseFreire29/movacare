@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MovaCare · Panel del fisioterapeuta</title>
+<style>
+  :root {
+    --bg: #f6f4f4; --card: #ffffff; --ink: #1d1b1b; --muted: #6b6464; --line: #e7e1e1;
+    --brand: #c8102e; --brand-soft: #fde8eb; --ok: #1f8a4c; --warn: #b26a00; --chart: #c8102e; --chart2: #8a8282;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151313; --card: #1f1c1c; --ink: #f2eeee; --muted: #a59d9d; --line: #332e2e;
+            --brand: #ff5a6e; --brand-soft: #3a1b20; --ok: #4cc983; --warn: #f0a640; --chart: #ff5a6e; --chart2: #7d7575; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 14px; padding: 16px 28px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .logo { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #e5243b, #8f0a1f); display: grid; place-items: center; color: #fff; font-weight: 800; }
+  header h1 { font-size: 18px; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .badge { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+  .dot.off { background: var(--warn); }
+  main { display: grid; grid-template-columns: 280px 1fr; gap: 20px; padding: 20px 28px 32px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .patients { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+  .patients h2 { padding: 8px 8px 0; }
+  .patient { text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 10px 12px; border-radius: 12px; cursor: pointer; }
+  .patient:hover { background: var(--bg); }
+  .patient.active { background: var(--brand-soft); }
+  .patient b { display: block; }
+  .patient span { color: var(--muted); font-size: 13px; }
+  .content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .title-row h2 { font-size: 24px; margin: 0; }
+  .title-row p { margin: 2px 0 0; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+  .kpi .label { color: var(--muted); font-size: 13px; }
+  .kpi .value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .note { font-size: 12px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+  @media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+  svg { width: 100%; height: auto; display: block; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .axis { stroke: var(--line); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .table-wrap { overflow-x: auto; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--bg); }
+  .pill.good { color: var(--ok); } .pill.mid { color: var(--warn); } .pill.low { color: var(--brand); }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding-bottom: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">M</div>
+  <div>
+    <h1>MovaCare · Panel del fisioterapeuta</h1>
+    <p>Rehabilitación de mano en casa: progreso de cada paciente</p>
+  </div>
+  <div class="badge"><span id="statusDot" class="dot"></span><span id="statusText">Conectando…</span></div>
+</header>
+
+<main>
+  <aside class="card patients">
+    <h2>Pacientes</h2>
+    <div id="patientList"><div class="empty">Aún no hay pacientes. Cuando la app sincronice una sesión aparecerá aquí.</div></div>
+  </aside>
+
+  <section class="content" id="detail">
+    <div class="card empty">Selecciona un paciente.</div>
+  </section>
+</main>
+
+<footer>Desplegado en Huawei Cloud (ECS) · Los datos llegan desde la app MovaCare (Huawei ML Kit) · Solo métricas, nunca video</footer>
+
+<script>
+const state = { patients: [], selected: null, sessions: [] };
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = (ms) => new Date(ms).toLocaleString("es-EC", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmtDay = (ms) => new Date(ms).toLocaleDateString("es-EC", { day: "2-digit", month: "short" });
+const fmtClock = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const pct = (v) => (v == null ? "—" : `${Math.round(v * 100)} %`);
+const scoreClass = (s) => (s >= 80 ? "good" : s >= 50 ? "mid" : "low");
+const levelName = (l) => ({ FACIL: "Fácil", DIFICIL: "Difícil" }[l] || l);
+
+async function api(path) {
+  const r = await fetch(path, { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function refresh() {
+  try {
+    state.patients = await api("/api/dashboard/patients");
+    if (!state.selected && state.patients.length) state.selected = state.patients[0].device_id;
+    if (state.selected) state.sessions = await api(`/api/dashboard/patients/${encodeURIComponent(state.selected)}/sessions`);
+    $("#statusDot").className = "dot";
+    $("#statusText").textContent = `Huawei Cloud · actualizado ${new Date().toLocaleTimeString("es-EC")}`;
+    render();
+  } catch (e) {
+    $("#statusDot").className = "dot off";
+    $("#statusText").textContent = "Sin conexión con el servidor";
+  }
+}
+
+function render() {
+  const list = $("#patientList");
+  if (!state.patients.length) return;
+  list.innerHTML = state.patients.map((p) => `
+    <button class="patient ${p.device_id === state.selected ? "active" : ""}" data-id="${esc(p.device_id)}">
+      <b>${esc(p.name)}</b>
+      <span>${p.sessions} sesiones · ${p.last_session_at ? "última " + fmtDay(p.last_session_at) : "sin sesiones"}</span>
+    </button>`).join("");
+  list.querySelectorAll(".patient").forEach((b) => b.onclick = async () => {
+    state.selected = b.dataset.id;
+    state.sessions = await api(`/api/dashboard/patients/${encodeURIComponent(state.selected)}/sessions`);
+    render();
+  });
+  renderDetail();
+}
+
+function renderDetail() {
+  const p = state.patients.find((x) => x.device_id === state.selected);
+  const ss = state.sessions;
+  if (!p) return;
+  if (!ss.length) { $("#detail").innerHTML = `<div class="card empty">${esc(p.name)} aún no tiene sesiones.</div>`; return; }
+
+  const last = ss[ss.length - 1];
+  const prev = ss.length > 1 ? ss[ss.length - 2] : null;
+  const avg = ss.reduce((a, s) => a + s.score, 0) / ss.length;
+  const totalReps = ss.reduce((a, s) => a + s.reps, 0);
+  const totalMin = Math.round(ss.reduce((a, s) => a + s.duration_ms, 0) / 60000);
+  const weekAgo = Date.now() - 7 * 86400000;
+  const activeDays = new Set(ss.filter((s) => s.started_at >= weekAgo).map((s) => new Date(s.started_at).toDateString())).size;
+  const orderVals = ss.map((s) => s.order_accuracy).filter((v) => v != null);
+  const orderAvg = orderVals.length ? orderVals.reduce((a, b) => a + b, 0) / orderVals.length : null;
+  const delta = prev ? last.score - prev.score : null;
+
+  $("#detail").innerHTML = `
+    <div class="title-row">
+      <h2>${esc(p.name)}</h2>
+      <p>${ss.length} sesiones registradas · última el ${fmtDate(last.started_at)}</p>
+    </div>
+    <div class="kpis">
+      ${kpi("Última puntuación", `${last.score}<small>/100</small>`, delta == null ? "primera sesión" : `${delta >= 0 ? "▲ +" : "▼ "}${delta} vs. anterior`)}
+      ${kpi("Puntuación promedio", avg.toFixed(0), `${ss.length} sesiones`)}
+      ${kpi("Días activos (7 días)", `${activeDays}<small>/7</small>`, "adherencia semanal")}
+      ${kpi("Repeticiones totales", totalReps, `${totalMin} min de ejercicio`)}
+      ${kpi("Orden correcto", pct(orderAvg), "promedio de toques en orden")}
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Puntuación por sesión</h2>${lineChart(ss.slice(-20))}</div>
+      <div class="card"><h2>Tiempo promedio por dedo · última sesión</h2>${fingerChart(last.finger_ms)}</div>
+    </div>
+    <div class="card"><h2>Repeticiones logradas vs. objetivo</h2>${barChart(ss.slice(-20))}</div>
+    <div class="card"><h2>Historial de sesiones</h2><div class="table-wrap"><table>
+      <thead><tr><th>Fecha</th><th>Nivel</th><th>Repeticiones</th><th>Duración</th><th>Puntuación</th><th>Regularidad</th><th>Orden correcto</th><th>Mano visible</th></tr></thead>
+      <tbody>${ss.slice().reverse().map((s) => `
+        <tr><td>${fmtDate(s.started_at)}</td><td>${levelName(s.level)}</td><td>${s.reps}/${s.target_reps}</td>
+        <td>${fmtClock(s.duration_ms)}</td><td><span class="pill ${scoreClass(s.score)}">${s.score}</span></td>
+        <td>${pct(s.consistency)}</td><td>${pct(s.order_accuracy)}</td><td>${pct(s.hand_visible)}</td></tr>`).join("")}
+      </tbody></table></div></div>`;
+}
+
+function kpi(label, value, note) {
+  return `<div class="card kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="note">${note}</div></div>`;
+}
+
+function lineChart(ss) {
+  const W = 560, H = 220, L = 34, B = 26, T = 10, R = 10;
+  const x = (i) => L + (ss.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (ss.length - 1));
+  const y = (v) => T + (1 - v / 100) * (H - T - B);
+  const pts = ss.map((s, i) => `${x(i)},${y(s.score)}`).join(" ");
+  const grid = [0, 50, 100].map((v) => `<line class="axis" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+  const step = Math.max(1, Math.ceil(ss.length / 6));
+  const labels = ss.map((s, i) => (i % step === 0 || i === ss.length - 1) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${fmtDay(s.started_at)}</text>` : "").join("");
+  const dots = ss.map((s, i) => `<circle cx="${x(i)}" cy="${y(s.score)}" r="4" fill="var(--chart)"><title>${fmtDate(s.started_at)}: ${s.score}/100</title></circle>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}">${grid}<polyline points="${pts}" fill="none" stroke="var(--chart)" stroke-width="2.5" stroke-linejoin="round"/>${dots}${labels}</svg>`;
+}
+
+function barChart(ss) {
+  const W = 700, H = 170, L = 34, B = 26, T = 10, R = 10;
+  const max = Math.max(10, ...ss.map((s) => Math.max(s.reps, s.target_reps)));
+  const slot = (W - L - R) / ss.length, bw = Math.min(28, slot * 0.6);
+  const y = (v) => T + (1 - v / max) * (H - T - B);
+  const grid = [0, max].map((v) => `<line class="axis" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+  const step = Math.max(1, Math.ceil(ss.length / 10));
+  const bars = ss.map((s, i) => {
+    const cx = L + slot * i + slot / 2;
+    return `<rect x="${cx - bw / 2}" y="${y(s.target_reps)}" width="${bw}" height="${y(0) - y(s.target_reps)}" rx="4" fill="var(--line)"/>
+      <rect x="${cx - bw / 2}" y="${y(s.reps)}" width="${bw}" height="${y(0) - y(s.reps)}" rx="4" fill="var(--chart)"><title>${fmtDate(s.started_at)}: ${s.reps}/${s.target_reps}</title></rect>
+      ${i % step === 0 ? `<text x="${cx}" y="${H - 6}" text-anchor="middle">${fmtDay(s.started_at)}</text>` : ""}`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}">${grid}${bars}</svg>`;
+}
+
+function fingerChart(f) {
+  if (!f || f.length !== 4) return `<div class="empty">Sin datos por dedo en esta sesión.</div>`;
+  const names = ["Índice", "Medio", "Anular", "Meñique"];
+  const max = Math.max(...f, 1), W = 400, rowH = 44;
+  const slowest = f.indexOf(Math.max(...f));
+  return `<svg viewBox="0 0 ${W} ${rowH * 4}" style="max-width:520px">${f.map((v, i) => {
+    const w = (v / max) * (W - 150);
+    return `<text x="0" y="${i * rowH + 26}" style="fill:var(--ink);font-size:13px">${names[i]}</text>
+      <rect x="70" y="${i * rowH + 10}" width="${Math.max(w, 2)}" height="22" rx="6" fill="${i === slowest ? "var(--chart)" : "var(--chart2)"}"/>
+      <text x="${78 + w}" y="${i * rowH + 26}">${(v / 1000).toFixed(1)} s</text>`;
+  }).join("")}</svg>`;
+}
+
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Prototipo: el backend MovaCare en Huawei Cloud (ECS) se publica por HTTP en
+  la IP del servidor, así que se permite tráfico sin cifrar. Solo viajan
+  métricas de la sesión (nunca video), protegidas con API key.
+  Cuando el servidor tenga dominio + HTTPS, cambiar a cleartextTrafficPermitted="false".
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

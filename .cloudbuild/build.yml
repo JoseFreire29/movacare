@@ -1,0 +1,48 @@
+# Huawei Cloud CodeArts Build: compila la app MovaCare y corre los tests
+# unitarios en cada cambio que se sube a CodeArts Repo.
+# Documentación: https://support.huaweicloud.com/intl/en-us/usermanual-codeci/codeci_ug_1009.html
+version: 2.0 # El valor debe ser 2.0.
+steps:
+  BUILD:
+    - android:
+        name: compilar-apk-y-tests
+        inputs:
+          gradle: 8.5   # se usa el Gradle Wrapper del repo (8.7); este valor solo elige la imagen
+          jdk: 17
+          command: |
+            cd android
+            chmod +x ./gradlew
+            # La carpeta /home/build/.gradle de la imagen no permite escribir:
+            # Gradle usa una carpeta propia dentro del workspace.
+            export GRADLE_USER_HOME="$(pwd)/.gradle-home"
+            mkdir -p "$GRADLE_USER_HOME"
+            # Descargar Gradle 8.7 desde el mirror de Huawei Cloud (más rápido y accesible desde CodeArts).
+            sed -i 's#services.gradle.org/distributions#mirrors.huaweicloud.com/gradle#' gradle/wrapper/gradle-wrapper.properties
+            # El Android SDK de la imagen (/usr/local/android-sdk-linux) es de solo lectura
+            # y no trae Android 34. Se arma un SDK escribible en el workspace que reutiliza
+            # lo que ya trae la imagen (enlaces) y deja que Gradle descargue lo que falte.
+            SDK_SRC="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/android-sdk-linux}}"
+            SDK="$(pwd)/.android-sdk"
+            mkdir -p "$SDK/licenses" "$SDK/platforms" "$SDK/build-tools"
+            for d in "$SDK_SRC"/*; do
+              n="$(basename "$d")"
+              case "$n" in
+                platforms|build-tools) for s in "$d"/*; do [ -e "$s" ] && ln -sfn "$s" "$SDK/$n/$(basename "$s")"; done ;;
+                licenses) cp -f "$d"/* "$SDK/licenses/" 2>/dev/null || true ;;
+                *) ln -sfn "$d" "$SDK/$n" ;;
+              esac
+            done
+            # Licencia estándar del Android SDK (la misma que acepta Android Studio).
+            printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n8933bad161af4178b1185d1a37fbf41ea5269c55\n' >> "$SDK/licenses/android-sdk-license"
+            export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
+            echo "SDK original: $SDK_SRC"
+            echo "Plataformas disponibles:"; ls "$SDK/platforms"; echo "Build-tools:"; ls "$SDK/build-tools"
+            # 11 tests unitarios (conteo de repeticiones, orden de los dedos, puntuación)
+            # + APK de depuración. Si un test falla, el build falla.
+            bash ./gradlew testDebugUnitTest assembleDebug -Dorg.gradle.daemon=false --stacktrace
+            mkdir -p ../release
+            cp app/build/outputs/apk/debug/app-debug.apk ../release/MovaCare-debug.apk
+    - upload_artifact:
+        name: publicar-apk
+        inputs:
+          path: "release/MovaCare-debug.apk"

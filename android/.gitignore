@@ -1,0 +1,18 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Credenciales reales de AppGallery Connect (HMS Core) — nunca commitear
+app/agconnect-services.json
+
+# Salidas de compilación de cualquier módulo
+build/
+.kotlin/
